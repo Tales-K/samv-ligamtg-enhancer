@@ -76,6 +76,9 @@ página individual da carta
   Características" nativo — tira de todas as linhas da lista de cards as
   características entre colchetes (`[EDICAO=...]`, `[QUALIDADE=...]` etc.),
   mantendo quantidade e nome
+- Ignorar linhas com `#` — ao enviar a lista de cards ("Próximo" ou "Pesquisar"),
+  as linhas que começam com `#` (como os títulos `# Loja ...` de uma lista
+  copiada pela extensão) são tiradas da lista antes da busca
 - Segunda linha no botão "Pesquisar" do formulário de cartas e filtros,
   dizendo o alcance da busca conforme o "Tipo de Busca" selecionado:
   "Todas as Lojas" ou "Favoritas + Buscadas"
@@ -85,7 +88,9 @@ página individual da carta
   em formato de lista de Magic (com opções: incluir versão, qualidade, idioma
   e preço de cada carta); o comentário de cada loja também traz o ID dela e,
   quando já resolvido, o site. Com "incluir preço" marcado, a linha da loja
-  traz também o frete dela
+  traz também o frete dela, e o preço de cada carta é o unitário vezes a
+  quantidade atual na tela. As cartas de cada loja saem na mesma ordem em
+  que estão na tela (inclusive depois de ordenar uma coluna)
 - Botão "Análise de Economia" — abre uma modal com, de cima pra baixo: o
   cabeçalho, o status da Super Pesquisa (ver abaixo), os dois botões de
   ação e três abas de sugestões:
@@ -166,6 +171,17 @@ página individual da carta
   também ganha, logo abaixo de "X Itens", o total de preços mínimos e a
   diferença para o total atual (considerando as quantidades compradas de
   cada carta), em roxo
+- Ordenação das colunas — um ícone roxo (⇅) no cabeçalho de "Card",
+  "Estoque", "Comprar", "R$ Unit." e "R$ Total" de cada loja: cada clique
+  ordena as cartas daquela loja em ordem crescente (▲), decrescente (▼) e
+  volta à ordem original. No "Preço Mínimo", o ícone abre um menu com três
+  modos, cada um crescente ou decrescente: preço mínimo total (mínimo vezes
+  a quantidade), diferença para o mínimo em R$ (vezes a quantidade) e
+  diferença em %; antes de ordenar, carrega em lote os preços mínimos que
+  ainda faltarem, e as cartas que continuarem sem preço mínimo ficam no fim.
+  A ordenação se mantém quando a lista muda (quantidade alterada, carta
+  removida ou que volta pra loja), e todos os controles da linha continuam
+  funcionando normalmente
 
 ### Meus Pedidos — `?view=mp/compras`
 - Botão "Copiar" em cada pedido — copia as cartas daquele pedido agrupadas

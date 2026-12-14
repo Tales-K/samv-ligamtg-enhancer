@@ -238,25 +238,60 @@ function buildMinPriceButton() {
   return wrap;
 }
 
-function handleLoadMinPricesClick(btn, missingNames) {
-  btn.dataset.loading = "1";
-  btn.style.pointerEvents = "none";
-  btn.textContent = `Carregando... (0/${missingNames.length})`;
-  listaMinPriceLog(`"Carregar valores mínimos" clicado -- ${missingNames.length} carta(s): ${missingNames.join(", ")}`);
+/** The backfill in progress, if any -- a second caller waits on it instead of starting another one. */
+let minPriceLoadEmAndamento = null;
 
-  const listener = (m) => {
-    if (m.action !== "pendingPricesProgress") return;
-    btn.textContent = `Carregando... (${m.done}/${m.total})`;
-    if (m.done < m.total) return;
-    chrome.runtime.onMessage.removeListener(listener);
-    delete btn.dataset.loading;
-    btn.style.pointerEvents = "";
-    const foundCount = m.total - (m.failedNames?.length ?? 0);
-    listaMinPriceLog(`Carregamento concluído: ${foundCount}/${m.total} carta(s) com preço encontrado.`);
-    refreshMinPriceColumn();
-  };
-  chrome.runtime.onMessage.addListener(listener);
-  sendMessage({ action: "loadPendingPrices", cards: missingNames });
+/**
+ * Backfills `missingNames` in one batch and resolves once it's done and the
+ * column has been redrawn. `btn` (optional) shows the progress.
+ */
+function handleLoadMinPricesClick(btn, missingNames) {
+  if (minPriceLoadEmAndamento) return minPriceLoadEmAndamento;
+  if (btn) {
+    btn.dataset.loading = "1";
+    btn.style.pointerEvents = "none";
+    btn.textContent = `Carregando... (0/${missingNames.length})`;
+  }
+  listaMinPriceLog(`Carregando valores mínimos -- ${missingNames.length} carta(s): ${missingNames.join(", ")}`);
+
+  minPriceLoadEmAndamento = new Promise((resolve) => {
+    const listener = (m) => {
+      if (m.action !== "pendingPricesProgress") return;
+      if (btn) btn.textContent = `Carregando... (${m.done}/${m.total})`;
+      if (m.done < m.total) return;
+      chrome.runtime.onMessage.removeListener(listener);
+      if (btn) {
+        delete btn.dataset.loading;
+        btn.style.pointerEvents = "";
+      }
+      const foundCount = m.total - (m.failedNames?.length ?? 0);
+      listaMinPriceLog(`Carregamento concluído: ${foundCount}/${m.total} carta(s) com preço encontrado.`);
+      minPriceLoadEmAndamento = null;
+      refreshMinPriceColumn().then(resolve, resolve);
+    };
+    chrome.runtime.onMessage.addListener(listener);
+    sendMessage({ action: "loadPendingPrices", cards: missingNames });
+  });
+  return minPriceLoadEmAndamento;
+}
+
+/**
+ * The cached minimum of every card on the screen, keyed by English name,
+ * after first backfilling (one batch, same as the button) the cards that
+ * have none yet. A card the backfill couldn't find stays without one -- it
+ * is never retried here. Used by the column sort (lista-ordenacao.js).
+ */
+async function carregarPrecosMinimosFaltantes() {
+  if (minPriceLoadEmAndamento) await minPriceLoadEmAndamento;
+  const rows = await getMinPriceRowData();
+  const nomes = [...new Set(rows.map((r) => r.nome))];
+  if (nomes.length === 0) return {};
+  const { prices } = await sendMessage({ action: "queryPrices", cards: nomes });
+  const faltando = nomes.filter((n) => prices?.[n]?.priceMin == null);
+  if (faltando.length === 0) return prices ?? {};
+
+  await handleLoadMinPricesClick(document.getElementById("lgm-min-price-load-btn"), faltando);
+  return (await sendMessage({ action: "queryPrices", cards: nomes }))?.prices ?? {};
 }
 
 /** Mounted between "Análise de Economia" and "Copiar Lista de Compras" regardless of which of those two has already rendered -- see analise-economia.js/lista-copy-button.js's own anchoring comments for why order can't be assumed. Removed entirely once nothing is pending. */
@@ -382,6 +417,8 @@ async function refreshMinPriceColumn() {
     const missingNames = distinctNames.filter((n) => prices[n]?.priceMin == null || !isPriceFresh(prices[n].updatedAt));
     ensureMinPriceButton(missingNames);
     renderMinPriceSummary(rows, prices);
+    // The column header may be new: lista-ordenacao.js adds its sort icon there.
+    if (typeof ordenacaoAposColunaMinimo === "function") ordenacaoAposColunaMinimo();
 
     listaMinPriceLog(
       `Coluna atualizada: ${rows.length} linha(s), ${distinctNames.length} carta(s) distinta(s), ` +

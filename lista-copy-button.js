@@ -21,7 +21,8 @@
  * Depends on: content-utils.js (log, sendMessage, getSettings,
  * showCopiedFeedback, applySamvStyle), detailed-format.js (buildDetailedLine,
  * buildSectionedText, buildStoreSectionTitle, QUALIDADE_SIGLAS,
- * IDIOMA_SIGLAS), lista-defaults.js (isListaCardsPage)
+ * IDIOMA_SIGLAS), lista-defaults.js (isListaCardsPage), analise-economia.js
+ * (formatarMoeda -- a top-level declaration there, only called at copy time)
  */
 
 const COPY_LISTA_PREFIX = "lgm-copy-lista";
@@ -36,7 +37,12 @@ function formatCardLine(carta, options) {
       edicao: carta.sSigla,
       qualidade: QUALIDADE_SIGLAS[carta.iQualidade],
       idioma: IDIOMA_LABELS[carta.iIdioma],
-      preco: carta.precoTotal,
+      // Unit price times the quantity on screen now. The site's own
+      // `precoTotal` is the line total from the moment of the search and
+      // doesn't follow later quantity changes: a row that came at 0 units and
+      // was raised afterwards (by hand or by a reorganização) still says
+      // "0,00" there.
+      preco: Number.isFinite(carta.preco) ? formatarMoeda(carta.preco * carta.quantidade) : undefined,
     },
     options,
   );
@@ -60,6 +66,26 @@ function detailedCardFromResultado(carta) {
     // cart's own selects use.
     extras: carta.extrasArray,
   };
+}
+
+/**
+ * A store's cards in the order their rows are on screen, which the column
+ * sort (lista-ordenacao.js) can change -- the result object itself keeps the
+ * search's order. Cards with no row on screen keep their relative order,
+ * after the ones that have one.
+ */
+function cartasNaOrdemDaTela(bloco) {
+  const cartas = (bloco.cartas ?? []).filter(Boolean);
+  if (typeof document === "undefined") return cartas;
+  const prefixo = `item_${bloco.posicaoBloco}_`;
+  const posicao = new Map(
+    [...document.querySelectorAll(`#bloco_${bloco.posicaoBloco} [id^="${prefixo}"]`)].map((el, i) => [el.id, i]),
+  );
+  const pos = (carta) => posicao.get(`${prefixo}${carta.line}`) ?? Infinity;
+  return cartas
+    .map((carta, i) => ({ carta, i }))
+    .sort((a, b) => pos(a.carta) - pos(b.carta) || a.i - b.i)
+    .map(({ carta }) => carta);
 }
 
 /**
@@ -91,7 +117,7 @@ function buildListaText(resultado, options, storeCache) {
       title: buildStoreSectionTitle(bloco.nomeLoja, bloco.loja, storeCache, {
         frete: comPreco ? bloco.frete : undefined,
       }),
-      lines: bloco.cartas.filter((carta) => carta && carta.quantidade > 0).map(formatLine),
+      lines: cartasNaOrdemDaTela(bloco).filter((carta) => carta.quantidade > 0).map(formatLine),
     };
   });
 

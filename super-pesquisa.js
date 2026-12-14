@@ -68,6 +68,8 @@ const superPesquisaLog = (...args) => log("[Super Pesquisa]", ...args);
  *     moves between steps (see SUPER_PESQUISA_ETAPAS there)
  *   decision also carries: secondTabId, totalComReorgDepois, economia, lojas
  *   error also carries: error (string)
+ *   every non-idle status also carries: assinatura, the list it was started
+ *     from (see superPesquisaAssinaturaDaLista)
  */
 let superPesquisaState = { status: "idle" };
 
@@ -358,7 +360,28 @@ async function prepararSuperPesquisa() {
   // point the eventual result gets compared against (best-case-before vs.
   // best-case-after, both with reorganização already counted in).
   const baselineComReorg = calcularTotalConsolidado(consolidado) - maximizarReorganizacoes(resultado).economiaTotal;
-  return { resultado, baselineComReorg, lojasSoRetiradaNaBase };
+  return { resultado, baselineComReorg, lojasSoRetiradaNaBase, assinatura: superPesquisaAssinaturaDaLista(resultado) };
+}
+
+/**
+ * Which cards a search result buys, and how many of each, regardless of
+ * store. Moving units between stores (reorganização) keeps it the same; a
+ * different list, or a card added or removed, changes it. A run's outcome
+ * only applies to the list it was started from, so it carries this along and
+ * is dropped once the screen shows a different one.
+ */
+function superPesquisaAssinaturaDaLista(resultado) {
+  const qtdPorCarta = new Map();
+  for (const bloco of Object.values(resultado ?? {})) {
+    for (const carta of bloco?.cartas ?? []) {
+      if (!carta || !(carta.quantidade > 0)) continue;
+      qtdPorCarta.set(carta.nomeInglesSA, (qtdPorCarta.get(carta.nomeInglesSA) ?? 0) + carta.quantidade);
+    }
+  }
+  return [...qtdPorCarta]
+    .map(([nome, qtd]) => `${qtd} ${nome}`)
+    .sort()
+    .join("\n");
 }
 
 /**
@@ -403,7 +426,7 @@ function montarTargetLines(resultado, filtros) {
 async function iniciarSuperPesquisa() {
   const pronto = await prepararSuperPesquisa();
   if (!pronto) return;
-  const { resultado, baselineComReorg, lojasSoRetiradaNaBase } = pronto;
+  const { resultado, baselineComReorg, lojasSoRetiradaNaBase, assinatura } = pronto;
 
   try {
     const filtros = await sendMessage({ action: "getListaFiltros" });
@@ -413,7 +436,7 @@ async function iniciarSuperPesquisa() {
     }
 
     startSuperPesquisaKeepAlive();
-    superPesquisaState = { status: "running", lojasSoRetiradaNaBase };
+    superPesquisaState = { status: "running", lojasSoRetiradaNaBase, assinatura };
     // Acende a seção de status da modal na hora, sem esperar a primeira
     // mensagem de progresso do background chegar.
     superPesquisaRerenderCorpos();
@@ -646,6 +669,28 @@ function renderSuperPesquisaStatusSection(container) {
       superPesquisaRerenderCorpos();
     },
   });
+  superPesquisaDescartarSeListaMudou();
+}
+
+/**
+ * Drops the current run (in progress or finished) when the screen no longer
+ * shows the list it was started from -- the user searched a different list
+ * on this same page, or removed or added cards. Its numbers would describe
+ * another purchase.
+ */
+async function superPesquisaDescartarSeListaMudou() {
+  const { status, assinatura } = superPesquisaState;
+  if (status === "idle" || !assinatura) return;
+  const resultado = await sendMessage({ action: "getListaResultado" });
+  if (!resultado || Object.keys(resultado).length === 0) return;
+  // Another check may have already replaced the state while this one waited.
+  if (superPesquisaState.assinatura !== assinatura) return;
+  if (superPesquisaAssinaturaDaLista(resultado) === assinatura) return;
+
+  superPesquisaLog(`Lista diferente da usada na Super Pesquisa (${status}) — resultado descartado.`);
+  if (status === "running") stopSuperPesquisaKeepAlive();
+  superPesquisaState = { status: "idle" };
+  superPesquisaRerenderCorpos();
 }
 
 // ── Pickup marking (see background.js's handleMarcarRetiradaNoBalcao) ──
@@ -677,6 +722,14 @@ chrome.runtime.onMessage.addListener((request) => {
 chrome.runtime.onMessage.addListener((request) => {
   if (request.action !== "superPesquisaResult") return;
   stopSuperPesquisaKeepAlive();
+  // The result is addressed to a tab, not to a page: if this tab has loaded
+  // another page since the run started (a new search, a reload), the run
+  // isn't this page's and its numbers describe a list this page never had.
+  if (superPesquisaState.status !== "running") {
+    superPesquisaLog("Resultado recebido sem uma Super Pesquisa em andamento nesta página — ignorado.");
+    return;
+  }
+  const { assinatura } = superPesquisaState;
 
   // Shipping notes shown under the outcome (see superPesquisaNotasDeFrete).
   const notasDeFrete = {
@@ -686,7 +739,7 @@ chrome.runtime.onMessage.addListener((request) => {
   };
 
   if (!request.ok) {
-    superPesquisaState = { status: "error", error: request.error };
+    superPesquisaState = { status: "error", error: request.error, assinatura };
     superPesquisaLog("Falhou —", request.error);
   } else if (request.economia > ANALISE_ECONOMIA_MINIMA) {
     superPesquisaState = {
@@ -695,6 +748,7 @@ chrome.runtime.onMessage.addListener((request) => {
       totalComReorgDepois: request.totalComReorgDepois,
       economia: request.economia,
       lojas: request.lojas,
+      assinatura,
       ...notasDeFrete,
     };
     superPesquisaLog(
@@ -702,7 +756,7 @@ chrome.runtime.onMessage.addListener((request) => {
         `(total R$ ${formatarMoeda(request.totalComReorgDepois)}).`,
     );
   } else {
-    superPesquisaState = { status: "no-savings", ...notasDeFrete };
+    superPesquisaState = { status: "no-savings", assinatura, ...notasDeFrete };
     superPesquisaLog("Concluído — nenhuma economia melhor que a atual desta vez.");
   }
 

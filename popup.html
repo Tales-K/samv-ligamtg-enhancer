@@ -772,6 +772,10 @@
                 <input type="checkbox" id="addClearCaracteristicasButton" />
                 <label for="addClearCaracteristicasButton">Link "Remover Características"</label>
               </div>
+              <div class="settings-row" title="Na 'Compra por Lista', as linhas que começam com # (como os títulos '# Loja ...' de uma lista copiada pela extensão) são tiradas da lista ao enviar a busca, então dá pra colar a lista copiada do jeito que veio.">
+                <input type="checkbox" id="ignorarComentariosNaLista" />
+                <label for="ignorarComentariosNaLista">Ignorar linhas com # na lista</label>
+              </div>
               <div class="settings-row" title="Adiciona um campo pra colar a URL de uma loja na página 'Compra por Lista', pra incluir lojas específicas na busca sem mexer nos seus favoritos reais.">
                 <input type="checkbox" id="enableCustomStoreSearch" />
                 <label for="enableCustomStoreSearch">Busca em lojas customizadas</label>
@@ -787,6 +791,10 @@
               <div class="settings-row" title="Adiciona a coluna 'Preço Mínimo' na tela de resultados da 'Compra por Lista', mostrando o menor preço já registrado desta carta e o quanto esta oferta custa a mais que ele, além do total no Sumário Geral. Mostra um botão 'Carregar valores mínimos' quando faltar algum.">
                 <input type="checkbox" id="addMinPriceColumn" />
                 <label for="addMinPriceColumn">Coluna "Preço Mínimo"</label>
+              </div>
+              <div class="settings-row" title="Adiciona um ícone de ordenação no cabeçalho das colunas de cada loja na tela de resultados da 'Compra por Lista' (crescente, decrescente e ordem original). Na coluna 'Preço Mínimo', ordena pelo preço mínimo total, pela diferença em R$ ou pela diferença em %, carregando antes os preços mínimos que faltarem. O 'Copiar Lista de Compras' segue a ordem da tela.">
+                <input type="checkbox" id="addOrdenacaoLista" />
+                <label for="addOrdenacaoLista">Ordenar as colunas da lista</label>
               </div>
               <div class="settings-row" title="Destaca em vermelho o frete de uma loja acima do valor configurado ao lado, na tela de resultados da 'Compra por Lista', com um aviso sugerindo bloquear a loja e pesquisar de novo.">
                 <input type="checkbox" id="addFreteCaroAlert" />

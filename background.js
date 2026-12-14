@@ -3349,10 +3349,12 @@ const DEFAULT_SETTINGS = {
   enableCustomStoreSearch: true, // whether the "Lojas Customizadas" section is injected into Compra por Lista
   addLoadDefaultsButton: true, // whether the "Carregar filtro padrão" button is injected into Compra por Lista
   addClearCaracteristicasButton: true, // whether the "Remover Características" link is added next to "Detalhar Características" in Compra por Lista
+  ignorarComentariosNaLista: true, // whether lines starting with "#" are removed from the Compra por Lista card list before it is submitted
   rememberListaFilters: false, // reapply the last manual filter selection on load, instead of the configured defaults
   addCopyListaButton: true, // whether the "Copiar Lista de Compras" button is injected into Compra por Lista results
   addAnaliseEconomia: true, // whether the "Análise de Economia" button (whose modal also hosts the "Super Pesquisa" button) is injected into Compra por Lista results
   addMinPriceColumn: true, // whether the "Preço Mínimo" column and its "Carregar valores mínimos" button/summary rows are added to Compra por Lista results
+  addOrdenacaoLista: true, // whether each store table on the Compra por Lista results gets column sort icons (and "Copiar Lista de Compras" follows the on-screen order)
   addFreteCaroAlert: true, // whether an expensive store's shipping fee is highlighted on Compra por Lista results
   freteCaroLimiar: 35, // shipping fee (R$) above which a store is flagged as expensive, both by addFreteCaroAlert and inside the Análise de Economia modal
   // Cached result of the last economy analysis, keyed by a cheap fingerprint
